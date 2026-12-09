@@ -5,9 +5,9 @@ where each step appears in the code.
 
 ## Notation
 
-The mesh of ``[a, b]`` has the nodes ``a = x_0 < x_1 < \dots < x_N = b`` and the
-``N`` elements ``\Omega_k = [x_k, x_{k+1}]``, ``k \in \{0, \dots, N - 1\}``, with the
-lengths ``h_k = x_{k+1} - x_k``.
+The uniform mesh of ``[a, b]`` has the nodes ``x_i = a + i \, \Delta x``,
+``i \in \{0, \dots, N\}``, and the ``N`` elements ``\Omega_k = [x_k, x_{k+1}]``,
+``k \in \{0, \dots, N - 1\}``, all of length ``\Delta x = (b - a) / N`` (`mesh.dx`).
 
 !!! note "Indices in Julia"
     Julia arrays start at 1, so the node ``x_i`` is `mesh.coordinates[i + 1]` and the
@@ -38,16 +38,16 @@ A \boldsymbol{u}_h = \boldsymbol{b}_h, \qquad
 A_{i,j} = \int_a^b \psi_j' \psi_i' \,\mathrm{d}x, \qquad
 M_{i,j} = \int_a^b \psi_j \psi_i \,\mathrm{d}x,
 ```
-with the stiffness matrix ``A`` and the mass matrix ``M``. On a uniform mesh,
+with the stiffness matrix ``A`` and the mass matrix ``M``:
 ```math
-A = \frac{1}{h}
+A = \frac{1}{\Delta x}
 \begin{bmatrix}
   \ddots & \ddots & \\
   -1 & 2 & -1 \\
   & \ddots & \ddots
 \end{bmatrix},
 \qquad
-M = \frac{h}{6}
+M = \frac{\Delta x}{6}
 \begin{bmatrix}
   \ddots & \ddots & \\
   1 & 4 & 1 \\
@@ -72,11 +72,11 @@ Its mass and stiffness matrices are
 \hat{A} = \Bigl( \int_0^1 \hat\psi_j' \hat\psi_i' \,\mathrm{d}\xi \Bigr)_{i,j}
 = \begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}.
 ```
-The element ``\Omega_k`` is the image of ``\hat{K}`` under ``x = x_k + h_k \xi``. Since
-``\mathrm{d}x = h_k \,\mathrm{d}\xi`` and ``\frac{\mathrm{d}}{\mathrm{d}x} = \frac{1}{h_k} \frac{\mathrm{d}}{\mathrm{d}\xi}``,
+The element ``\Omega_k`` is the image of ``\hat{K}`` under ``x = x_k + \Delta x \, \xi``. Since
+``\mathrm{d}x = \Delta x \,\mathrm{d}\xi`` and ``\frac{\mathrm{d}}{\mathrm{d}x} = \frac{1}{\Delta x} \frac{\mathrm{d}}{\mathrm{d}\xi}``,
 the element matrices are
 ```math
-\boxed{M^{(k)} = h_k \hat{M}, \qquad A^{(k)} = \frac{1}{h_k} \hat{A}.}
+\boxed{M^{(k)} = \Delta x \, \hat{M}, \qquad A^{(k)} = \frac{1}{\Delta x} \hat{A}.}
 ```
 
 In the code, `LagrangeBasis(polydeg = 1)` stores ``\hat{M}`` (`mass_matrix`) and ``\hat{A}``
@@ -102,12 +102,16 @@ This is how `add_stiffness_term!` computes ``A \boldsymbol{u}_h``:
 
 1. **Gather**: copy the values of the nodes of ``\Omega_k`` into the local vector
    ``\boldsymbol{u}^{(k)}``. The global indices of the nodes are in `mesh.element_nodes`.
-2. **Local operator**: ``\boldsymbol{r}^{(k)} = \frac{1}{h_k} \hat{A} \boldsymbol{u}^{(k)}``.
+2. **Local operator**: ``\boldsymbol{r}^{(k)} = \frac{1}{\Delta x} \hat{A} \boldsymbol{u}^{(k)}``.
 3. **Scatter-add**: add ``r^{(k)}_l`` to the entry of the local node ``l``.
 
-The load vector is computed in the same way in `add_load_term!`. There, ``f`` is replaced
-by its piecewise linear interpolant, so that
-``\boldsymbol{b}^{(k)} = h_k \hat{M} \, (f(x_k), f(x_{k+1}))^T``.
+`add_mass_term!` applies the mass matrix in the same way, with the element matrices
+``M^{(k)} = \Delta x \, \hat{M}``. Both call the same loop over the elements with a
+different element matrix.
+
+For the load vector, ``f`` is replaced by its piecewise linear interpolant
+``\sum_j f(x_j) \psi_j``, so that ``\boldsymbol{b} = M f(\boldsymbol{x})``: the mass
+matrix applied to the nodal values of ``f``, computed with `add_mass_term!`.
 
 !!! note "Local buffers"
     The local vectors ``\boldsymbol{u}^{(k)}`` and ``\boldsymbol{r}^{(k)}`` are allocated

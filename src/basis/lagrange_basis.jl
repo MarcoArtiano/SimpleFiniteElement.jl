@@ -47,8 +47,3 @@ end
 
 nnodes(basis::LagrangeBasis) = size(basis.mass_matrix, 1)
 eachnode(basis::LagrangeBasis) = Base.OneTo(nnodes(basis))
-polydeg(basis::LagrangeBasis) = nnodes(basis) - 1
-
-function Base.show(io::IO, basis::LagrangeBasis)
-    print(io, "LagrangeBasis(polydeg = ", polydeg(basis), ")")
-end

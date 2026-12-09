@@ -2,26 +2,24 @@
     solve_poisson(mesh, basis, f; boundary_conditions,
                   reltol = 1.0e-12, maxiters = 10 * nnodes(mesh))
 
-Solve `-u'' = f` with Dirichlet boundary conditions and return the nodal values of the
+Solve `-u'' = f` with the Dirichlet boundary conditions
+`boundary_conditions = (x_neg = ..., x_pos = ...)` and return the nodal values of the
 finite element solution. The stiffness matrix is only applied element by element,
 inside the conjugate gradient method.
 """
-function solve_poisson(mesh::Mesh1D, basis, f; boundary_conditions,
+function solve_poisson(mesh::CartesianMesh1D, basis, f; boundary_conditions::NamedTuple,
                        reltol = 1.0e-12, maxiters = 10 * nnodes(mesh))
-    boundary_conditions = digest_boundary_conditions(boundary_conditions, mesh)
     local_cache = create_local_cache(basis)
-    RealT = eltype(mesh.coordinates)
 
     # u = u_boundary + w: u_boundary carries the boundary values and vanishes at all
     # interior nodes, while w vanishes at the boundary nodes.
-    u = FixedSizeVector{RealT}(undef, nnodes(mesh))
-    u .= 0
+    u = zero(mesh.coordinates)
     set_boundary_values!(u, mesh, boundary_conditions)
 
-    # Right-hand side b - A u_boundary of the equations of the interior nodes
-    rhs = FixedSizeVector{RealT}(undef, nnodes(mesh))
-    rhs .= 0
-    add_load_term!(rhs, f, mesh, basis, local_cache)
+    # Right-hand side b - A u_boundary of the equations of the interior nodes, where the
+    # load vector b = M f(x) uses the piecewise linear interpolant of f
+    rhs = zero(mesh.coordinates)
+    add_mass_term!(rhs, f.(mesh.coordinates), 1, mesh, basis, local_cache)
     add_stiffness_term!(rhs, u, -1, mesh, basis, local_cache)
     set_boundary_zero!(rhs, mesh)
 

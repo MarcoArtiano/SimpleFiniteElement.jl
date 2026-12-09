@@ -6,11 +6,11 @@ using SimpleFiniteElement
 solution_exact(x) = sinpi(x) + x
 source(x) = pi^2 * sinpi(x)
 
-mesh = Mesh1D(0.0, 1.0; n_elements = 16)
+mesh = CartesianMesh1D(0.0, 1.0; n_elements = 16)
 
 basis = LagrangeBasis(polydeg = 1)
 
-boundary_conditions = BoundaryConditionDirichlet(solution_exact)
+boundary_conditions = (x_neg = Dirichlet(solution_exact), x_pos = Dirichlet(solution_exact))
 
 u = solve_poisson(mesh, basis, source; boundary_conditions)
 

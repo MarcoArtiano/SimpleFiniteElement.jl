@@ -26,10 +26,11 @@ using SimpleFiniteElement
 solution_exact(x) = sinpi(x) + x
 source(x) = pi^2 * sinpi(x)
 
-mesh = Mesh1D(0.0, 1.0; n_elements = 16)
+mesh = CartesianMesh1D(0.0, 1.0; n_elements = 16)
 basis = LagrangeBasis(polydeg = 1)
 u = solve_poisson(mesh, basis, source;
-                  boundary_conditions = BoundaryConditionDirichlet(solution_exact))
+                  boundary_conditions = (x_neg = Dirichlet(solution_exact),
+                                         x_pos = Dirichlet(solution_exact)))
 maximum(abs, u .- solution_exact.(mesh.coordinates))
 ```
 
@@ -39,8 +40,8 @@ More examples are in the folder `examples/`.
 
 | File | Content |
 |:-----|:--------|
-| `src/meshes/mesh_1d.jl` | `Mesh1D`: node coordinates and the nodes of each element |
+| `src/meshes/cartesian_mesh_1d.jl` | `CartesianMesh1D`: node coordinates and the nodes of each element |
 | `src/basis/lagrange_basis.jl` | `LagrangeBasis`: reference mass and stiffness matrices on ``[0, 1]`` |
-| `src/boundary_conditions.jl` | `BoundaryConditionDirichlet` |
+| `src/boundary_conditions.jl` | `Dirichlet` |
 | `src/local_operators.jl` | element-by-element application of the stiffness matrix and the load vector |
 | `src/poisson.jl` | `solve_poisson` with a matrix-free conjugate gradient method |

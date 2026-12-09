@@ -1,0 +1,19 @@
+name = "SimpleFiniteElement"
+uuid = "7f014d8d-71ea-4da9-820b-8841a218aa5b"
+authors = ["Marco Artiano"]
+version = "0.1.0-DEV"
+
+[deps]
+FixedSizeArrays = "3821ddf9-e5b5-40d5-8e25-6813ab96b5e2"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+
+[compat]
+FixedSizeArrays = "1.5"
+LinearAlgebra = "1"
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

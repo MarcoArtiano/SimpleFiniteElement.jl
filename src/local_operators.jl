@@ -3,30 +3,49 @@
 # neighboring elements at their shared nodes afterwards.
 
 """
-    add_stiffness_term!(du, u, factor, mesh, basis)
+    calc_stiffness_term!(du, u, factor, mesh, basis)
 
-Add `factor * A⁽ᵏ⁾ * u⁽ᵏ⁾` to `du⁽ᵏ⁾` for every element `k`, where the element
-stiffness matrix is `A⁽ᵏ⁾ = stiffness_matrix / dx`.
+Add `factor * K⁽ᵉ⁾ * u⁽ᵉ⁾`, i.e., `factor * ∫ u′ v′ dx`, to `du⁽ᵉ⁾` for every element `e`,
+where the element stiffness matrix is `K⁽ᵉ⁾ = stiffness_matrix / dx`. The `factor` is the
+coefficient of the term, e.g., `-1` in `rhs!`, which computes `b - K u`.
 """
-function add_stiffness_term!(du, u, factor, mesh::CartesianMesh1D, basis)
-    add_element_term!(du, u, basis.stiffness_matrix, factor / mesh.dx, mesh, basis)
+function calc_stiffness_term!(du, u, factor, mesh::CartesianMesh1D, basis)
+    calc_element_term!(du, u, basis.stiffness_matrix, factor / mesh.dx, mesh, basis)
     return nothing
 end
 
 """
-    add_mass_term!(du, u, factor, mesh, basis)
+    calc_mass_term!(du, u, factor, mesh, basis)
 
-Add `factor * M⁽ᵏ⁾ * u⁽ᵏ⁾` to `du⁽ᵏ⁾` for every element `k`, where the element
-mass matrix is `M⁽ᵏ⁾ = dx * mass_matrix`.
+Add `factor * M⁽ᵉ⁾ * u⁽ᵉ⁾`, i.e., `factor * ∫ u v dx`, to `du⁽ᵉ⁾` for every element `e`,
+where the element mass matrix is `M⁽ᵉ⁾ = dx * mass_matrix`. The `factor` is the
+coefficient of the term.
 """
-function add_mass_term!(du, u, factor, mesh::CartesianMesh1D, basis)
-    add_element_term!(du, u, basis.mass_matrix, factor * mesh.dx, mesh, basis)
+function calc_mass_term!(du, u, factor, mesh::CartesianMesh1D, basis)
+    calc_element_term!(du, u, basis.mass_matrix, factor * mesh.dx, mesh, basis)
     return nothing
 end
 
-function add_element_term!(du, u, local_matrix, factor, mesh::CartesianMesh1D, basis)
-    for element in eachelement(mesh), l in eachnode(basis), j in eachnode(basis)
-        du[l, element] += factor * local_matrix[l, j] * u[j, element]
+"""
+    calc_source_term!(du, source_terms, mesh, basis)
+
+Add the load vector `M⁽ᵉ⁾ * f⁽ᵉ⁾`, i.e., `∫ f v dx`, to `du⁽ᵉ⁾` for every element `e`,
+where `f⁽ᵉ⁾` are the values of `source_terms(x)` at the nodes of the element.
+"""
+function calc_source_term!(du, source_terms, mesh::CartesianMesh1D, basis)
+    (; coordinates, dx) = mesh
+    for element in eachelement(mesh), j in eachnode(basis)
+        f_j = source_terms(coordinates[element] + dx * basis.nodes[j])
+        for i in eachnode(basis)
+            du[i, element] += dx * basis.mass_matrix[i, j] * f_j
+        end
+    end
+    return nothing
+end
+
+function calc_element_term!(du, u, local_matrix, factor, mesh::CartesianMesh1D, basis)
+    for element in eachelement(mesh), i in eachnode(basis), j in eachnode(basis)
+        du[i, element] += factor * local_matrix[i, j] * u[j, element]
     end
     return nothing
 end

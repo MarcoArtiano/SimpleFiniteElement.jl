@@ -2,7 +2,7 @@
     CartesianMesh1D(x_min, x_max; n_elements)
 
 A uniform mesh of the interval `[x_min, x_max]` with `n_elements` elements of length `dx`.
-The element `k` is `[coordinates[k], coordinates[k + 1]]`.
+The element `e` is `[coordinates[e], coordinates[e + 1]]`.
 """
 struct CartesianMesh1D{RealT <: Real, Coordinates <: AbstractVector{RealT}}
     coordinates::Coordinates

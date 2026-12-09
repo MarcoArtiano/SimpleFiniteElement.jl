@@ -25,11 +25,11 @@ The Poisson equation ``-u'' = \pi^2 \sin(\pi x)`` on ``[0, 1]`` with ``u(0) = 0`
 using SimpleFiniteElement
 
 solution_exact(x) = sinpi(x) + x
-source(x) = pi^2 * sinpi(x)
+source_terms(x) = pi^2 * sinpi(x)
 
 mesh = CartesianMesh1D(0.0, 1.0; n_elements = 16)
 basis = LagrangeBasis(polydeg = 1)
-u = solve_poisson(mesh, basis, source;
+u = solve_poisson(mesh, basis; source_terms,
                   boundary_conditions = (x_neg = Dirichlet(solution_exact),
                                          x_pos = Dirichlet(solution_exact)))
 maximum(abs, u .- solution_exact.(node_coordinates(mesh, basis)))

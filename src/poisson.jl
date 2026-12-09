@@ -1,15 +1,16 @@
 """
-    solve_poisson(mesh, basis, f; boundary_conditions,
+    solve_poisson(mesh, basis; source_terms, boundary_conditions,
                   reltol = 1.0e-12, maxiters = 10 * length(mesh.coordinates))
 
-Solve `-u'' = f` with the Dirichlet boundary conditions
-`boundary_conditions = (x_neg = ..., x_pos = ...)` and return the nodal values
-`u[l, element]` of the finite element solution at the coordinates
+Solve `-u'' = f` with the source term `f(x) = source_terms(x)` and the Dirichlet boundary
+conditions `boundary_conditions = (x_neg = ..., x_pos = ...)` and return the nodal values
+`u[i, element]` of the finite element solution at the coordinates
 `node_coordinates(mesh, basis)`. The stiffness matrix is only applied element by
 element, inside the conjugate gradient method.
 """
-function solve_poisson(mesh::CartesianMesh1D, basis, f; boundary_conditions::NamedTuple,
-                       reltol = 1.0e-12, maxiters = 10 * length(mesh.coordinates))
+function solve_poisson(mesh::CartesianMesh1D, basis; source_terms,
+                       boundary_conditions::NamedTuple, reltol = 1.0e-12,
+                       maxiters = 10 * length(mesh.coordinates))
     x = node_coordinates(mesh, basis)
 
     # u = u_boundary + w: u_boundary carries the boundary values and vanishes at all
@@ -17,18 +18,13 @@ function solve_poisson(mesh::CartesianMesh1D, basis, f; boundary_conditions::Nam
     u = zero(x)
     set_boundary_values!(u, mesh, boundary_conditions)
 
-    # Right-hand side b - A u_boundary of the equations of the interior nodes, where the
-    # load vector b = M f(x) uses the piecewise linear interpolant of f
-    rhs = zero(x)
-    add_mass_term!(rhs, f.(x), 1, mesh, basis)
-    add_stiffness_term!(rhs, u, -1, mesh, basis)
-    direct_stiffness_summation!(rhs, mesh)
-    set_boundary_zero!(rhs, mesh)
+    rhs = similar(u)
+    rhs!(rhs, u, mesh, basis, source_terms)
 
     # Stiffness matrix restricted to the interior nodes
     function apply_stiffness!(Aw, w)
         Aw .= 0
-        add_stiffness_term!(Aw, w, 1, mesh, basis)
+        calc_stiffness_term!(Aw, w, 1, mesh, basis)
         direct_stiffness_summation!(Aw, mesh)
         set_boundary_zero!(Aw, mesh)
         return nothing
@@ -40,6 +36,22 @@ function solve_poisson(mesh::CartesianMesh1D, basis, f; boundary_conditions::Nam
     u .+= w
 
     return u
+end
+
+"""
+    rhs!(du, u, mesh, basis, source_terms)
+
+Compute `du = b - A u` at the interior nodes and `du = 0` at the boundary nodes, where
+`A = K` is the stiffness matrix and the load vector `b = M f` uses the piecewise linear
+interpolant of `f(x) = source_terms(x)`.
+"""
+function rhs!(du, u, mesh::CartesianMesh1D, basis, source_terms::Source) where {Source}
+    du .= 0
+    calc_source_term!(du, source_terms, mesh, basis)
+    calc_stiffness_term!(du, u, -1, mesh, basis)
+    direct_stiffness_summation!(du, mesh)
+    set_boundary_zero!(du, mesh)
+    return nothing
 end
 
 """

@@ -6,12 +6,12 @@ where each step appears in the code.
 ## Notation
 
 The uniform mesh of ``[a, b]`` has the nodes ``x_i = a + i \, \Delta x``,
-``i \in \{0, \dots, N\}``, and the ``N`` elements ``\Omega_k = [x_k, x_{k+1}]``,
-``k \in \{0, \dots, N - 1\}``, all of length ``\Delta x = (b - a) / N`` (`mesh.dx`).
+``i \in \{0, \dots, N\}``, and the ``N`` elements ``\Omega_e = [x_e, x_{e+1}]``,
+``e \in \{0, \dots, N - 1\}``, all of length ``\Delta x = (b - a) / N`` (`mesh.dx`).
 
 !!! note "Indices in Julia"
-    Julia arrays start at 1, so the element ``\Omega_k`` is the element `k + 1` of the mesh
-    and its left end point ``x_k`` is `mesh.coordinates[k + 1]`.
+    Julia arrays start at 1, so the element ``\Omega_e`` is the element `e + 1` of the mesh
+    and its left end point ``x_e`` is `mesh.coordinates[e + 1]`.
 
 ## Weak form
 
@@ -34,13 +34,23 @@ The nodal basis of ``V_h`` consists of the hat functions ``\psi_0, \dots, \psi_N
 ``\psi_i(x_j) = \delta_{ij}``. Inserting ``u_h = \sum_j u_j \psi_j`` and testing with
 ``v_h = \psi_i`` for the interior nodes ``i \in \{1, \dots, N - 1\}`` gives the linear system
 ```math
-A \boldsymbol{u}_h = \boldsymbol{b}_h, \qquad
-A_{i,j} = \int_a^b \psi_j' \psi_i' \,\mathrm{d}x, \qquad
-M_{i,j} = \int_a^b \psi_j \psi_i \,\mathrm{d}x,
+A \boldsymbol{u}_h = \boldsymbol{b}, \qquad
+A_{i,j} = a(\psi_j, \psi_i), \qquad b_i = \langle f, \psi_i \rangle_{L^2},
 ```
-with the stiffness matrix ``A`` and the mass matrix ``M``:
+with the matrix ``A`` of the bilinear form and the load vector ``\boldsymbol{b}``. The
+matrix ``A`` is built from the matrices of the single terms:
+
+| Integral | Matrix | Name |
+|:---------|:-------|:-----|
+| ``\int_a^b \psi_j \psi_i \,\mathrm{d}x`` | ``M_{i,j}`` | mass matrix (`mass_matrix`) |
+| ``\int_a^b \psi_j' \psi_i' \,\mathrm{d}x`` | ``K_{i,j}`` | stiffness matrix (`stiffness_matrix`) |
+| ``\int_a^b f \psi_i \,\mathrm{d}x`` | ``b_i`` | load vector |
+
+For the Poisson equation, ``a(u, v) = \int_a^b u' v' \,\mathrm{d}x``, so ``A = K``. For
+other equations, ``A`` combines several matrices, e.g., ``A = \varepsilon K + c M`` for
+``-\varepsilon u'' + c u = f``. On the uniform mesh,
 ```math
-A = \frac{1}{\Delta x}
+K = \frac{1}{\Delta x}
 \begin{bmatrix}
   \ddots & \ddots & \\
   -1 & 2 & -1 \\
@@ -55,11 +65,11 @@ M = \frac{\Delta x}{6}
 \end{bmatrix}.
 ```
 Both are tridiagonal: ``\psi_i`` and ``\psi_j`` overlap only if ``|i - j| \le 1``.
-The code never builds ``A`` or ``M``; it only uses their element contributions.
+The code never builds ``K`` or ``M``; it only uses their element contributions.
 
 ## Reference element
 
-The reference element is ``\hat{K} = [0, 1]`` with the nodes ``0`` and ``1`` and the
+The reference element is ``\hat{\Omega} = [0, 1]`` with the nodes ``0`` and ``1`` and the
 nodal basis
 ```math
 \hat\psi_1(\xi) = 1 - \xi, \qquad \hat\psi_2(\xi) = \xi.
@@ -69,65 +79,69 @@ Its mass and stiffness matrices are
 \hat{M} = \Bigl( \int_0^1 \hat\psi_j \hat\psi_i \,\mathrm{d}\xi \Bigr)_{i,j}
 = \frac{1}{6} \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix},
 \qquad
-\hat{A} = \Bigl( \int_0^1 \hat\psi_j' \hat\psi_i' \,\mathrm{d}\xi \Bigr)_{i,j}
+\hat{K} = \Bigl( \int_0^1 \hat\psi_j' \hat\psi_i' \,\mathrm{d}\xi \Bigr)_{i,j}
 = \begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}.
 ```
-The element ``\Omega_k`` is the image of ``\hat{K}`` under ``x = x_k + \Delta x \, \xi``. Since
+The element ``\Omega_e`` is the image of ``\hat{\Omega}`` under ``x = x_e + \Delta x \, \xi``. Since
 ``\mathrm{d}x = \Delta x \,\mathrm{d}\xi`` and ``\frac{\mathrm{d}}{\mathrm{d}x} = \frac{1}{\Delta x} \frac{\mathrm{d}}{\mathrm{d}\xi}``,
 the element matrices are
 ```math
-\boxed{M^{(k)} = \Delta x \, \hat{M}, \qquad A^{(k)} = \frac{1}{\Delta x} \hat{A}.}
+\boxed{M^{(e)} = \Delta x \, \hat{M}, \qquad K^{(e)} = \frac{1}{\Delta x} \hat{K}.}
 ```
 
-In the code, `LagrangeBasis(polydeg = 1)` stores ``\hat{M}`` (`mass_matrix`) and ``\hat{A}``
+In the code, `LagrangeBasis(polydeg = 1)` stores ``\hat{M}`` (`mass_matrix`) and ``\hat{K}``
 (`stiffness_matrix`) as `FixedSizeArrayDims` with the static size ``2 \times 2``.
 
 ## Element by element: local operator and summation
 
 The integrals split into sums over the elements,
 ```math
-\int_a^b u_h' \psi_i' \,\mathrm{d}x = \sum_{k=0}^{N-1} \int_{\Omega_k} u_h' \psi_i' \,\mathrm{d}x.
+\int_a^b u_h' \psi_i' \,\mathrm{d}x = \sum_{e=0}^{N-1} \int_{\Omega_e} u_h' \psi_i' \,\mathrm{d}x.
 ```
-On ``\Omega_k``, only the two hat functions of its nodes do not vanish. With the local
-values ``\boldsymbol{u}^{(k)} = (u_k, u_{k+1})^T``, the element ``\Omega_k`` contributes
+On ``\Omega_e``, only the two hat functions of its nodes do not vanish. With the local
+values ``\boldsymbol{u}^{(e)} = (u_e, u_{e+1})^T``, the element ``\Omega_e`` contributes
 ```math
-\boldsymbol{r}^{(k)} = A^{(k)} \boldsymbol{u}^{(k)}
+\boldsymbol{r}^{(e)} = K^{(e)} \boldsymbol{u}^{(e)}
 ```
 to the equations of its two nodes. The interior node ``x_i`` is shared by
 ``\Omega_{i-1}`` (local node 2) and ``\Omega_i`` (local node 1), so
 ```math
-(A \boldsymbol{u}_h)_i = r^{(i-1)}_2 + r^{(i)}_1.
+(K \boldsymbol{u}_h)_i = r^{(i-1)}_2 + r^{(i)}_1.
 ```
 
 ### Storage element by element
 
-The code stores the nodal values element by element: `u[l, k + 1]` is the value at the
-local node ``l`` of ``\Omega_k``, and `node_coordinates(mesh, basis)` gives the
+The code stores the nodal values element by element: `u[i, e + 1]` is the value at the
+local node ``i`` of ``\Omega_e``, and `node_coordinates(mesh, basis)` gives the
 coordinates of these nodes in the same layout. A node shared by two elements has one
-copy in each of them: ``u_i`` is stored in `u[2, i]` (end of ``\Omega_{i-1}``) and in
-`u[1, i + 1]` (start of ``\Omega_i``). For a continuous function, both copies are equal.
+copy in each of them: the value ``u_n`` at the interior node ``x_n`` is stored in
+`u[2, n]` (end of ``\Omega_{n-1}``) and in `u[1, n + 1]` (start of ``\Omega_n``). For a
+continuous function, both copies are equal.
 
-``A \boldsymbol{u}_h`` is computed in two steps:
+``K \boldsymbol{u}_h`` is computed in two steps:
 
-1. **Local operator** (`add_stiffness_term!`): every element computes
-   ``\boldsymbol{r}^{(k)} = \frac{1}{\Delta x} \hat{A} \boldsymbol{u}^{(k)}`` and stores
+1. **Local operator** (`calc_stiffness_term!`): every element computes
+   ``\boldsymbol{r}^{(e)} = \frac{1}{\Delta x} \hat{K} \boldsymbol{u}^{(e)}`` and stores
    it in its own entries. No element reads or writes the entries of another element.
-2. **Direct stiffness summation** (`direct_stiffness_summation!`): the two copies of a shared node hold
-   ``r^{(i-1)}_2`` and ``r^{(i)}_1``. Both are replaced by their sum, which is
-   ``(A \boldsymbol{u}_h)_i``. After the summation, the copies are equal again.
+2. **Direct stiffness summation** (`direct_stiffness_summation!`): the two copies of a
+   shared node ``x_i`` hold ``r^{(i-1)}_2`` and ``r^{(i)}_1``. Both are replaced by their
+   sum, which is ``(K \boldsymbol{u}_h)_i``. After the summation, the copies are equal
+   again.
 
-`add_mass_term!` applies the mass matrix in the same way, with the element matrices
-``M^{(k)} = \Delta x \, \hat{M}``. Both call the same loop over the elements with a
+`calc_mass_term!` applies the mass matrix in the same way, with the element matrices
+``M^{(e)} = \Delta x \, \hat{M}``. Both call the same loop over the elements with a
 different element matrix.
 
 For the load vector, ``f`` is replaced by its piecewise linear interpolant
 ``\sum_j f(x_j) \psi_j``, so that ``\boldsymbol{b} = M f(\boldsymbol{x})``: the mass
-matrix applied to the nodal values of ``f``, computed with `add_mass_term!` and `direct_stiffness_summation!`.
+matrix applied to the nodal values of ``f``, computed element by element with
+`calc_source_term!` and then summed with `direct_stiffness_summation!`.
 
 !!! note "Why store copies?"
     Since every element only writes its own entries, the loop over the elements has no
     conflicts between elements, e.g., when the elements are distributed over threads,
-    GPU blocks, or MPI processes. All coupling between elements is in `direct_stiffness_summation!`.
+    GPU blocks, or MPI processes. All coupling between elements is in
+    `direct_stiffness_summation!`.
 
 ## Boundary conditions
 
@@ -143,11 +157,49 @@ nodes. Then ``w`` solves
 ```math
 A_{II} \boldsymbol{w}_I = \boldsymbol{b}_I - (A \boldsymbol{u}_{\partial})_I,
 ```
-where the index ``I`` denotes the interior nodes ``x_1, \dots, x_{N-1}``. ``A_{II}`` is
+where the index ``I`` denotes the interior nodes ``x_1, \dots, x_{N-1}``. The right-hand
+side is computed by `rhs!`, which returns ``\boldsymbol{b} - A \boldsymbol{u}`` at the
+interior nodes and zero at the boundary nodes. ``A_{II}`` is
 symmetric positive definite, so the system is solved with the conjugate gradient method.
-The method only needs products ``A_{II} \boldsymbol{p}``, which `add_stiffness_term!`
-and `direct_stiffness_summation!` compute element by element.
 
-The inner products of the conjugate gradient method must count each node once. Since
-the two copies of a shared node are equal, `inner_product` sums the products of all
-entries and subtracts the second copy of every shared node.
+### Conjugate gradient method
+
+**Why.** The conjugate gradient (CG) method never reads an entry of ``A``: it only needs
+the product ``A \boldsymbol{p}`` with a vector ``\boldsymbol{p}``. This product is
+computed element by element (`calc_stiffness_term!`, then
+`direct_stiffness_summation!`), so ``A`` is never assembled or stored. The memory is a
+few vectors, and the same code works for any element type and dimension. A direct
+solver, e.g., Gaussian elimination, needs the assembled matrix instead.
+
+**Idea.** For a symmetric positive definite ``A``, the solution of
+``A \boldsymbol{w} = \boldsymbol{r}_0`` is the minimizer of the energy
+```math
+J(\boldsymbol{w}) = \tfrac{1}{2} \boldsymbol{w}^T A \boldsymbol{w}
+- \boldsymbol{w}^T \boldsymbol{r}_0.
+```
+Starting from ``\boldsymbol{w} = 0``, CG minimizes ``J`` along search directions
+``\boldsymbol{p}_0, \boldsymbol{p}_1, \dots`` that are ``A``-conjugate, i.e.,
+``\boldsymbol{p}_j^T A \boldsymbol{p}_k = 0`` for ``j \neq k``. Thus, a step along
+``\boldsymbol{p}_k`` does not undo the minimization along the previous directions.
+
+**Algorithm** (`conjugate_gradient!`). With ``\boldsymbol{r} = \boldsymbol{p} =
+\boldsymbol{r}_0``, repeat until ``\|\boldsymbol{r}\| \le`` `reltol` ``\|\boldsymbol{r}_0\|``:
+```math
+\alpha = \frac{\boldsymbol{r}^T \boldsymbol{r}}{\boldsymbol{p}^T A \boldsymbol{p}}, \qquad
+\boldsymbol{w} \leftarrow \boldsymbol{w} + \alpha \boldsymbol{p}, \qquad
+\boldsymbol{r}_{\text{new}} = \boldsymbol{r} - \alpha A \boldsymbol{p}, \qquad
+\boldsymbol{p} \leftarrow \boldsymbol{r}_{\text{new}}
++ \frac{\boldsymbol{r}_{\text{new}}^T \boldsymbol{r}_{\text{new}}}
+       {\boldsymbol{r}^T \boldsymbol{r}} \boldsymbol{p}.
+```
+Each iteration costs one product ``A \boldsymbol{p}`` and two inner products.
+
+**Convergence.** In exact arithmetic, CG finds the solution after at most as many
+iterations as there are unknowns, here ``N - 1``. The error decreases at least like
+``\bigl((\sqrt{\kappa} - 1) / (\sqrt{\kappa} + 1)\bigr)^k`` after ``k`` iterations,
+where ``\kappa \approx 4 N^2 / \pi^2`` is the condition number of ``A_{II}`` for the
+Poisson equation. Thus, the number of iterations grows like ``N``.
+
+**Inner products.** The inner products must count each node once. Since the two copies
+of a shared node are equal, `inner_product` sums the products of all entries and
+subtracts the second copy of every shared node.

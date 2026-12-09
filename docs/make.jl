@@ -10,3 +10,7 @@ makedocs(;
                   "The finite element method in 1D" => "fem_1d.md",
                   "Reference" => "reference.md"],
          checkdocs = :exports)
+
+deploydocs(repo = "github.com/MarcoArtiano/SimpleFiniteElement.jl",
+           devbranch = "main",
+           push_preview = true)

@@ -78,7 +78,8 @@ function conjugate_gradient!(x, apply_A!, b, inner_product; reltol, maxiters)
         @. x = x + alpha * p
         @. r = r - alpha * Ap
         rr_new = inner_product(r, r)
-        @. p = r + (rr_new / rr) * p
+        beta = rr_new / rr
+        @. p = r + beta * p
         rr = rr_new
     end
 

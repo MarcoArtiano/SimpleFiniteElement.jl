@@ -184,42 +184,52 @@ The steps of `solve_poisson` are:
 
 ### Conjugate gradient method
 
-**Why.** The conjugate gradient (CG) method never reads an entry of ``A``: it only needs
-the product ``A_{II} \boldsymbol{p}`` with a vector ``\boldsymbol{p}``. This product is
+The conjugate gradient (CG) method solves a linear system ``A \boldsymbol{x} =
+\boldsymbol{b}`` with a symmetric positive definite matrix ``A``. In `solve_poisson`,
+``A = A_{II}``, ``\boldsymbol{x} = \boldsymbol{w}_I``, and
+``\boldsymbol{b} = \boldsymbol{b}_I - (A \boldsymbol{u}_{\partial})_I`` is the vector
+computed by `rhs!`.
+
+**Why.** CG never reads an entry of ``A``: it only needs the product
+``A \boldsymbol{p}`` with a vector ``\boldsymbol{p}``. In `solve_poisson`, this product is
 computed by `apply_stiffness!` element by element (`calc_stiffness_term!`, then
 `direct_stiffness_summation!`, then `set_boundary_zero!` to remove the boundary rows),
 so ``A`` is never assembled or stored. The memory is a
 few vectors, and the same code works for any element type and dimension. A direct
 solver, e.g., Gaussian elimination, needs the assembled matrix instead.
 
-**Idea.** For a symmetric positive definite ``A``, the solution of
-``A \boldsymbol{w} = \boldsymbol{r}_0`` is the minimizer of the energy
+**Idea.** The solution of ``A \boldsymbol{x} = \boldsymbol{b}`` is the minimizer of the
+energy
 ```math
-J(\boldsymbol{w}) = \tfrac{1}{2} \boldsymbol{w}^T A \boldsymbol{w}
-- \boldsymbol{w}^T \boldsymbol{r}_0.
+J(\boldsymbol{x}) = \tfrac{1}{2} \boldsymbol{x}^T A \boldsymbol{x}
+- \boldsymbol{x}^T \boldsymbol{b}.
 ```
-Starting from ``\boldsymbol{w} = 0``, CG minimizes ``J`` along search directions
+Starting from ``\boldsymbol{x} = 0``, CG minimizes ``J`` along search directions
 ``\boldsymbol{p}_0, \boldsymbol{p}_1, \dots`` that are ``A``-conjugate, i.e.,
 ``\boldsymbol{p}_j^T A \boldsymbol{p}_k = 0`` for ``j \neq k``. Thus, a step along
 ``\boldsymbol{p}_k`` does not undo the minimization along the previous directions.
 
-**Algorithm** (`conjugate_gradient!`). With ``\boldsymbol{r} = \boldsymbol{p} =
-\boldsymbol{r}_0``, repeat until ``\|\boldsymbol{r}\| \le`` `reltol` ``\|\boldsymbol{r}_0\|``:
+**Algorithm** (`conjugate_gradient!(x, apply_A!, b, inner_product)`). Start with
+``\boldsymbol{x} = 0`` and the residual ``\boldsymbol{r} = \boldsymbol{b} - A
+\boldsymbol{x} = \boldsymbol{b}``, and set ``\boldsymbol{p} = \boldsymbol{r}``. Repeat until
+``\|\boldsymbol{r}\| \le`` `reltol` ``\|\boldsymbol{b}\|``:
 ```math
-\alpha = \frac{\boldsymbol{r}^T \boldsymbol{r}}{\boldsymbol{p}^T A \boldsymbol{p}}, \qquad
-\boldsymbol{w} \leftarrow \boldsymbol{w} + \alpha \boldsymbol{p}, \qquad
-\boldsymbol{r}_{\text{new}} = \boldsymbol{r} - \alpha A \boldsymbol{p}, \qquad
-\boldsymbol{p} \leftarrow \boldsymbol{r}_{\text{new}}
-+ \frac{\boldsymbol{r}_{\text{new}}^T \boldsymbol{r}_{\text{new}}}
-       {\boldsymbol{r}^T \boldsymbol{r}} \boldsymbol{p}.
+\begin{aligned}
+\alpha &= \frac{\boldsymbol{r}^T \boldsymbol{r}}{\boldsymbol{p}^T A \boldsymbol{p}}, &
+\boldsymbol{x} &\leftarrow \boldsymbol{x} + \alpha \boldsymbol{p}, &
+\boldsymbol{r}_{\text{new}} &= \boldsymbol{r} - \alpha A \boldsymbol{p}, \\
+\beta &= \frac{\boldsymbol{r}_{\text{new}}^T \boldsymbol{r}_{\text{new}}}
+               {\boldsymbol{r}^T \boldsymbol{r}}, &
+\boldsymbol{p} &\leftarrow \boldsymbol{r}_{\text{new}} + \beta \boldsymbol{p}.
+\end{aligned}
 ```
 Each iteration costs one product ``A \boldsymbol{p}`` and two inner products.
 
 **Convergence.** In exact arithmetic, CG finds the solution after at most as many
-iterations as there are unknowns, here ``N - 1``. The error decreases at least like
-``\bigl((\sqrt{\kappa} - 1) / (\sqrt{\kappa} + 1)\bigr)^k`` after ``k`` iterations,
-where ``\kappa \approx 4 N^2 / \pi^2`` is the condition number of ``A_{II}`` for the
-Poisson equation. Thus, the number of iterations grows like ``N``.
+iterations as there are unknowns, ``N - 1`` for the Poisson equation. The error
+decreases at least like ``\bigl((\sqrt{\kappa} - 1) / (\sqrt{\kappa} + 1)\bigr)^k``
+after ``k`` iterations, where ``\kappa`` is the condition number of ``A``. For the
+Poisson equation, ``\kappa \approx 4 N^2 / \pi^2``. Thus, the number of iterations grows like ``N``.
 
 **Inner products.** The inner products must count each node once. Since the two copies
 of a shared node are equal, `inner_product` sums the products of all entries and

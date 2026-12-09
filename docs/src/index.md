@@ -1,19 +1,22 @@
 # SimpleFiniteElement.jl
 
 SimpleFiniteElement.jl is a small finite element code for teaching. It solves the
-Poisson equation in 1D with linear Lagrange elements and is organized in the same way as
+Poisson equation in 1D with linear elements and in 2D with bilinear elements on
+Cartesian meshes, and it is organized in the same way as
 research codes such as [Trixi.jl](https://github.com/trixi-framework/Trixi.jl):
 a mesh, a basis on the reference element, and operators applied on each element.
 
 The nodal values are stored **element by element**, and all operators are applied
 element by element: every element applies its element matrix to its own values, and
-the direct stiffness summation adds the contributions at the nodes shared by two
+the direct stiffness summation adds the contributions at the nodes shared by several
 elements. No global matrix is assembled.
 
 ## Contents
 
 - [The finite element method in 1D](@ref): weak form, hat functions, element matrices,
   and how the code computes everything element by element.
+- [The finite element method in 2D](@ref): bilinear elements, element matrices as
+  tensor products, and the summation at edges and vertices.
 - [Reference](@ref): docstrings of all functions and types.
 
 ## Quick start
@@ -42,8 +45,9 @@ More examples are in the folder `examples/`.
 | File | Content |
 |:-----|:--------|
 | `src/meshes/cartesian_mesh_1d.jl` | `CartesianMesh1D`: coordinates of the element end points and the element length `dx` |
+| `src/meshes/cartesian_mesh_2d.jl` | `CartesianMesh2D`: coordinates of the element edges in x and y, `dx`, `dy`, and `element_index` |
 | `src/basis/lagrange_basis.jl` | `LagrangeBasis`: reference mass and stiffness matrices on ``[0, 1]`` |
-| `src/element_layout.jl` | `node_coordinates`, `direct_stiffness_summation!`, and `inner_product` |
-| `src/boundary_conditions.jl` | `Dirichlet`, `set_boundary_values!`, and `set_boundary_zero!` |
-| `src/local_operators.jl` | `calc_stiffness_term!`, `calc_mass_term!`, and `calc_source_term!`, element by element |
+| `src/element_layout.jl`, `src/element_layout_2d.jl` | `node_coordinates`, `direct_stiffness_summation!`, and `inner_product` |
+| `src/boundary_conditions.jl`, `src/boundary_conditions_2d.jl` | `Dirichlet`, `set_boundary_values!`, and `set_boundary_zero!` |
+| `src/local_operators.jl`, `src/local_operators_2d.jl` | `calc_stiffness_term!`, `calc_mass_term!`, and `calc_source_term!`, element by element |
 | `src/poisson.jl` | `solve_poisson`, `rhs!`, and the matrix-free conjugate gradient method |

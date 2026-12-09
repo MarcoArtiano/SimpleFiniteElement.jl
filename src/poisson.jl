@@ -1,22 +1,25 @@
 """
     solve_poisson(mesh, basis; source_terms, boundary_conditions,
-                  reltol = 1.0e-12, maxiters = 10 * length(mesh.coordinates))
+                  reltol = 1.0e-12, maxiters = 10 * nelements(mesh))
 
-Solve `-u'' = f` with the source term `f(x) = source_terms(x)` and the Dirichlet boundary
-conditions `boundary_conditions = (x_neg = ..., x_pos = ...)` and return the nodal values
-`u[i, element]` of the finite element solution at the coordinates
-`node_coordinates(mesh, basis)`. The stiffness matrix is only applied element by
-element, inside the conjugate gradient method.
+Solve `-Δu = f` with Dirichlet boundary conditions and return the nodal values of the
+finite element solution at the coordinates `node_coordinates(mesh, basis)`, in the
+layout `u[i, element]` in 1D and `u[i, j, element]` in 2D.
+
+- 1D: `f(x) = source_terms(x)` and `boundary_conditions = (x_neg = ..., x_pos = ...)`.
+- 2D: `f(x, y) = source_terms(x, y)` and
+  `boundary_conditions = (x_neg = ..., x_pos = ..., y_neg = ..., y_pos = ...)`.
+
+The stiffness matrix is only applied element by element, inside the conjugate gradient
+method.
 """
-function solve_poisson(mesh::CartesianMesh1D, basis; source_terms,
-                       boundary_conditions::NamedTuple, reltol = 1.0e-12,
-                       maxiters = 10 * length(mesh.coordinates))
-    x = node_coordinates(mesh, basis)
-
+function solve_poisson(mesh, basis; source_terms, boundary_conditions::NamedTuple,
+                       reltol = 1.0e-12, maxiters = 10 * nelements(mesh))
     # u = u_boundary + w: u_boundary carries the boundary values and vanishes at all
     # interior nodes, while w vanishes at the boundary nodes.
-    u = zero(x)
-    set_boundary_values!(u, mesh, boundary_conditions)
+    u = allocate_nodal_values(mesh, basis)
+    u .= 0
+    set_boundary_values!(u, mesh, basis, boundary_conditions)
 
     rhs = similar(u)
     rhs!(rhs, u, mesh, basis, source_terms)
@@ -42,10 +45,10 @@ end
     rhs!(du, u, mesh, basis, source_terms)
 
 Compute `du = b - A u` at the interior nodes and `du = 0` at the boundary nodes, where
-`A = K` is the stiffness matrix and the load vector `b = M f` uses the piecewise linear
-interpolant of `f(x) = source_terms(x)`.
+`A = K` is the stiffness matrix and the load vector `b = M f` uses the interpolant of
+`f = source_terms` in the finite element space.
 """
-function rhs!(du, u, mesh::CartesianMesh1D, basis, source_terms::Source) where {Source}
+function rhs!(du, u, mesh, basis, source_terms::Source) where {Source}
     du .= 0
     calc_source_term!(du, source_terms, mesh, basis)
     calc_stiffness_term!(du, u, -1, mesh, basis)

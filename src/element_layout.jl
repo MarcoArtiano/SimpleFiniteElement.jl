@@ -1,0 +1,45 @@
+# Nodal values are stored element by element: `u[i, element]` is the value at the local
+# node `i` of the element. A node shared by two elements has one copy in each of them.
+
+"""
+    node_coordinates(mesh, basis)
+
+The coordinates `x[i, element]` of the local node `i` of every element.
+"""
+function node_coordinates(mesh::CartesianMesh1D, basis)
+    (; coordinates, dx) = mesh
+    x = FixedSizeArrayDims{eltype(coordinates)}(undef,
+                                                (Val(nnodes(basis)), nelements(mesh)))
+    for element in eachelement(mesh), i in eachnode(basis)
+        x[i, element] = coordinates[element] + dx * basis.nodes[i]
+    end
+    return x
+end
+
+"""
+    direct_stiffness_summation!(u, mesh)
+
+Replace both copies of every node shared by two elements by their sum.
+"""
+function direct_stiffness_summation!(u, mesh::CartesianMesh1D)
+    last_node = size(u, 1)
+    for interface in 1:(nelements(mesh) - 1)
+        left_element = interface
+        right_element = interface + 1
+        sum_copies = u[last_node, left_element] + u[1, right_element]
+        u[last_node, left_element] = sum_copies
+        u[1, right_element] = sum_copies
+    end
+    return nothing
+end
+
+# Inner product of the nodal values that counts each shared node once. The two copies
+# of a shared node must be equal, e.g., after `direct_stiffness_summation!`.
+function inner_product(a, b, mesh::CartesianMesh1D)
+    result = dot(a, b)
+    for interface in 1:(nelements(mesh) - 1)
+        right_element = interface + 1
+        result -= a[1, right_element] * b[1, right_element]
+    end
+    return result
+end

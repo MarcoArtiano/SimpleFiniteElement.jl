@@ -4,7 +4,7 @@ using SimpleFiniteElement
 # i.e., f(x) = π² sin(π x), u(0) = 0, and u(1) = 1.
 
 solution_exact(x) = sinpi(x) + x
-source(x) = pi^2 * sinpi(x)
+source_terms(x) = pi^2 * sinpi(x)
 
 mesh = CartesianMesh1D(0.0, 1.0; n_elements = 16)
 
@@ -12,7 +12,8 @@ basis = LagrangeBasis(polydeg = 1)
 
 boundary_conditions = (x_neg = Dirichlet(solution_exact), x_pos = Dirichlet(solution_exact))
 
-u = solve_poisson(mesh, basis, source; boundary_conditions)
+u = solve_poisson(mesh, basis; source_terms, boundary_conditions)
 
-error_max = maximum(abs, u .- solution_exact.(mesh.coordinates))
+x = node_coordinates(mesh, basis)
+error_max = maximum(abs, u .- solution_exact.(x))
 println("Poisson, ", nelements(mesh), " elements: maximum nodal error = ", error_max)

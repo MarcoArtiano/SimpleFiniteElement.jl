@@ -11,24 +11,20 @@ struct Dirichlet{F} <: AbstractBoundaryCondition
     boundary_value_function::F
 end
 
-# Global indices of the boundary nodes of a 1D mesh
-function boundary_nodes(mesh::CartesianMesh1D)
-    return (x_neg = first(eachnode(mesh)), x_pos = last(eachnode(mesh)))
-end
+# The left boundary node is the first node of the first element, `u[begin]`, and the
+# right boundary node is the last node of the last element, `u[end]`.
 
 # Overwrite the boundary entries of `u` by the boundary values
 function set_boundary_values!(u, mesh::CartesianMesh1D, boundary_conditions)
-    for (boundary, node) in pairs(boundary_nodes(mesh))
-        (; boundary_value_function) = boundary_conditions[boundary]
-        u[node] = boundary_value_function(mesh.coordinates[node])
-    end
-    return u
+    (; x_neg, x_pos) = boundary_conditions
+    u[begin] = x_neg.boundary_value_function(first(mesh.coordinates))
+    u[end] = x_pos.boundary_value_function(last(mesh.coordinates))
+    return nothing
 end
 
 # Set the boundary entries of `v` to zero, e.g., for residuals
 function set_boundary_zero!(v, mesh::CartesianMesh1D)
-    for node in boundary_nodes(mesh)
-        v[node] = zero(eltype(v))
-    end
-    return v
+    v[begin] = 0
+    v[end] = 0
+    return nothing
 end

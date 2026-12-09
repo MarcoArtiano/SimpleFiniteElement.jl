@@ -10,8 +10,8 @@ The uniform mesh of ``[a, b]`` has the nodes ``x_i = a + i \, \Delta x``,
 ``k \in \{0, \dots, N - 1\}``, all of length ``\Delta x = (b - a) / N`` (`mesh.dx`).
 
 !!! note "Indices in Julia"
-    Julia arrays start at 1, so the node ``x_i`` is `mesh.coordinates[i + 1]` and the
-    element ``\Omega_k`` is the element `k + 1` of the mesh.
+    Julia arrays start at 1, so the element ``\Omega_k`` is the element `k + 1` of the mesh
+    and its left end point ``x_k`` is `mesh.coordinates[k + 1]`.
 
 ## Weak form
 
@@ -82,7 +82,7 @@ the element matrices are
 In the code, `LagrangeBasis(polydeg = 1)` stores ``\hat{M}`` (`mass_matrix`) and ``\hat{A}``
 (`stiffness_matrix`) as `FixedSizeArrayDims` with the static size ``2 \times 2``.
 
-## Element by element: gather, local operator, scatter
+## Element by element: local operator and summation
 
 The integrals split into sums over the elements,
 ```math
@@ -98,12 +98,23 @@ to the equations of its two nodes. The interior node ``x_i`` is shared by
 ```math
 (A \boldsymbol{u}_h)_i = r^{(i-1)}_2 + r^{(i)}_1.
 ```
-This is how `add_stiffness_term!` computes ``A \boldsymbol{u}_h``:
 
-1. **Gather**: copy the values of the nodes of ``\Omega_k`` into the local vector
-   ``\boldsymbol{u}^{(k)}``. The global indices of the nodes are in `mesh.element_nodes`.
-2. **Local operator**: ``\boldsymbol{r}^{(k)} = \frac{1}{\Delta x} \hat{A} \boldsymbol{u}^{(k)}``.
-3. **Scatter-add**: add ``r^{(k)}_l`` to the entry of the local node ``l``.
+### Storage element by element
+
+The code stores the nodal values element by element: `u[l, k + 1]` is the value at the
+local node ``l`` of ``\Omega_k``, and `node_coordinates(mesh, basis)` gives the
+coordinates of these nodes in the same layout. A node shared by two elements has one
+copy in each of them: ``u_i`` is stored in `u[2, i]` (end of ``\Omega_{i-1}``) and in
+`u[1, i + 1]` (start of ``\Omega_i``). For a continuous function, both copies are equal.
+
+``A \boldsymbol{u}_h`` is computed in two steps:
+
+1. **Local operator** (`add_stiffness_term!`): every element computes
+   ``\boldsymbol{r}^{(k)} = \frac{1}{\Delta x} \hat{A} \boldsymbol{u}^{(k)}`` and stores
+   it in its own entries. No element reads or writes the entries of another element.
+2. **Direct stiffness summation** (`direct_stiffness_summation!`): the two copies of a shared node hold
+   ``r^{(i-1)}_2`` and ``r^{(i)}_1``. Both are replaced by their sum, which is
+   ``(A \boldsymbol{u}_h)_i``. After the summation, the copies are equal again.
 
 `add_mass_term!` applies the mass matrix in the same way, with the element matrices
 ``M^{(k)} = \Delta x \, \hat{M}``. Both call the same loop over the elements with a
@@ -111,12 +122,12 @@ different element matrix.
 
 For the load vector, ``f`` is replaced by its piecewise linear interpolant
 ``\sum_j f(x_j) \psi_j``, so that ``\boldsymbol{b} = M f(\boldsymbol{x})``: the mass
-matrix applied to the nodal values of ``f``, computed with `add_mass_term!`.
+matrix applied to the nodal values of ``f``, computed with `add_mass_term!` and `direct_stiffness_summation!`.
 
-!!! note "Local buffers"
-    The local vectors ``\boldsymbol{u}^{(k)}`` and ``\boldsymbol{r}^{(k)}`` are allocated
-    once (`create_local_cache`) and reused for all elements. Creating a new array inside
-    the loop over the elements would allocate memory for every element.
+!!! note "Why store copies?"
+    Since every element only writes its own entries, the loop over the elements has no
+    conflicts between elements, e.g., when the elements are distributed over threads,
+    GPU blocks, or MPI processes. All coupling between elements is in `direct_stiffness_summation!`.
 
 ## Boundary conditions
 
@@ -135,4 +146,8 @@ A_{II} \boldsymbol{w}_I = \boldsymbol{b}_I - (A \boldsymbol{u}_{\partial})_I,
 where the index ``I`` denotes the interior nodes ``x_1, \dots, x_{N-1}``. ``A_{II}`` is
 symmetric positive definite, so the system is solved with the conjugate gradient method.
 The method only needs products ``A_{II} \boldsymbol{p}``, which `add_stiffness_term!`
-computes element by element.
+and `direct_stiffness_summation!` compute element by element.
+
+The inner products of the conjugate gradient method must count each node once. Since
+the two copies of a shared node are equal, `inner_product` sums the products of all
+entries and subtracts the second copy of every shared node.

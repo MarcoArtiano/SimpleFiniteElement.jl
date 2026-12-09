@@ -14,5 +14,6 @@ boundary_conditions = (x_neg = Dirichlet(solution_exact), x_pos = Dirichlet(solu
 
 u = solve_poisson(mesh, basis, source; boundary_conditions)
 
-error_max = maximum(abs, u .- solution_exact.(mesh.coordinates))
+x = node_coordinates(mesh, basis)
+error_max = maximum(abs, u .- solution_exact.(x))
 println("Poisson, ", nelements(mesh), " elements: maximum nodal error = ", error_max)

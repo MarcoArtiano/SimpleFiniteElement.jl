@@ -44,6 +44,6 @@ More examples are in the folder `examples/`.
 | `src/meshes/cartesian_mesh_1d.jl` | `CartesianMesh1D`: coordinates of the element end points and the element length `dx` |
 | `src/basis/lagrange_basis.jl` | `LagrangeBasis`: reference mass and stiffness matrices on ``[0, 1]`` |
 | `src/element_layout.jl` | `node_coordinates`, `direct_stiffness_summation!`, and `inner_product` |
-| `src/boundary_conditions.jl` | `Dirichlet` |
-| `src/local_operators.jl` | element-by-element application of the stiffness and mass matrices |
-| `src/poisson.jl` | `solve_poisson` with a matrix-free conjugate gradient method |
+| `src/boundary_conditions.jl` | `Dirichlet`, `set_boundary_values!`, and `set_boundary_zero!` |
+| `src/local_operators.jl` | `calc_stiffness_term!`, `calc_mass_term!`, and `calc_source_term!`, element by element |
+| `src/poisson.jl` | `solve_poisson`, `rhs!`, and the matrix-free conjugate gradient method |

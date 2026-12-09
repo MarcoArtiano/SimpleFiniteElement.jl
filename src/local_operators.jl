@@ -5,7 +5,7 @@
 """
     calc_stiffness_term!(du, u, factor, mesh, basis)
 
-Add `factor * K⁽ᵉ⁾ * u⁽ᵉ⁾`, i.e., `factor * ∫ u′ v′ dx`, to `du⁽ᵉ⁾` for every element `e`,
+Add `factor * K⁽ᵉ⁾ * u⁽ᵉ⁾`, i.e., `factor * ∫ u' v' dx`, to `du⁽ᵉ⁾` for every element `e`,
 where the element stiffness matrix is `K⁽ᵉ⁾ = stiffness_matrix / dx`. The `factor` is the
 coefficient of the term, e.g., `-1` in `rhs!`, which computes `b - K u`.
 """
@@ -29,7 +29,7 @@ end
 """
     calc_source_term!(du, source_terms, mesh, basis)
 
-Add the load vector `M⁽ᵉ⁾ * f⁽ᵉ⁾`, i.e., `∫ f v dx`, to `du⁽ᵉ⁾` for every element `e`,
+Add the source term `M⁽ᵉ⁾ * f⁽ᵉ⁾`, i.e., `∫ f v dx`, to `du⁽ᵉ⁾` for every element `e`,
 where `f⁽ᵉ⁾` are the values of `source_terms(x)` at the nodes of the element.
 """
 function calc_source_term!(du, source_terms, mesh::CartesianMesh1D, basis)
@@ -44,8 +44,11 @@ function calc_source_term!(du, source_terms, mesh::CartesianMesh1D, basis)
 end
 
 function calc_element_term!(du, u, local_matrix, factor, mesh::CartesianMesh1D, basis)
-    for element in eachelement(mesh), i in eachnode(basis), j in eachnode(basis)
-        du[i, element] += factor * local_matrix[i, j] * u[j, element]
+    for element in eachelement(mesh), j in eachnode(basis)
+        u_j = u[j, element]
+        for i in eachnode(basis)
+            du[i, element] += factor * local_matrix[i, j] * u_j
+        end
     end
     return nothing
 end

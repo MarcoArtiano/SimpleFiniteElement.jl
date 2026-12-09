@@ -17,8 +17,8 @@ It stores the reference matrices
 - `mass_matrix[i, j] = ∫₀¹ ψⱼ ψᵢ dξ`,
 - `stiffness_matrix[i, j] = ∫₀¹ ψⱼ' ψᵢ' dξ`.
 
-On an element of length `h`, the element mass matrix is `h * mass_matrix` and
-the element stiffness matrix is `stiffness_matrix / h`.
+On an element of length `dx`, the element mass matrix is `dx * mass_matrix` and
+the element stiffness matrix is `stiffness_matrix / dx`.
 """
 struct LagrangeBasis{RealT <: Real, NodesVector <: AbstractVector{RealT},
                      LocalMatrix <: AbstractMatrix{RealT}}

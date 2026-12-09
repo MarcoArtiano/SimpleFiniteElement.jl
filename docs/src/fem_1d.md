@@ -44,7 +44,7 @@ matrix ``A`` is built from the matrices of the single terms:
 |:---------|:-------|:-----|
 | ``\int_a^b \psi_j \psi_i \,\mathrm{d}x`` | ``M_{i,j}`` | mass matrix (`mass_matrix`) |
 | ``\int_a^b \psi_j' \psi_i' \,\mathrm{d}x`` | ``K_{i,j}`` | stiffness matrix (`stiffness_matrix`) |
-| ``\int_a^b f \psi_i \,\mathrm{d}x`` | ``b_i`` | load vector |
+| ``\int_a^b f \psi_i \,\mathrm{d}x`` | ``b_i`` | load vector of the source term (`calc_source_term!`) |
 
 For the Poisson equation, ``a(u, v) = \int_a^b u' v' \,\mathrm{d}x``, so ``A = K``. For
 other equations, ``A`` combines several matrices, e.g., ``A = \varepsilon K + c M`` for
@@ -111,12 +111,13 @@ to the equations of its two nodes. The interior node ``x_i`` is shared by
 
 ### Storage element by element
 
-The code stores the nodal values element by element: `u[i, e + 1]` is the value at the
-local node ``i`` of ``\Omega_e``, and `node_coordinates(mesh, basis)` gives the
-coordinates of these nodes in the same layout. A node shared by two elements has one
-copy in each of them: the value ``u_n`` at the interior node ``x_n`` is stored in
-`u[2, n]` (end of ``\Omega_{n-1}``) and in `u[1, n + 1]` (start of ``\Omega_n``). For a
-continuous function, both copies are equal.
+The code stores the nodal values element by element: the column `u[:, e + 1]` holds the
+values at the two nodes of ``\Omega_e``, i.e., `u[1, e + 1]` ``= u_e`` and
+`u[2, e + 1]` ``= u_{e+1}``. `node_coordinates(mesh, basis)` gives the coordinates of
+these nodes in the same layout. A node shared by two elements has one copy in each of
+them: the value ``u_i`` at the interior node ``x_i`` is stored in `u[2, i]` (end of
+``\Omega_{i-1}``) and in `u[1, i + 1]` (start of ``\Omega_i``). For a continuous function,
+both copies are equal.
 
 ``K \boldsymbol{u}_h`` is computed in two steps:
 
@@ -145,9 +146,19 @@ matrix applied to the nodal values of ``f``, computed element by element with
 
 ## Boundary conditions
 
+The boundary conditions are always given for both ends, as
+`boundary_conditions = (x_neg = Dirichlet(g_a), x_pos = Dirichlet(g_b))`, where the
+functions `g_a(x)` and `g_b(x)` give the boundary values. The boundary nodes are the
+first node of the first element, `u[begin]`, and the last node of the last element,
+`u[end]`.
+
 There is no equation for a Dirichlet node: its value is given. The code
 - sets the boundary values ``u_0 = g_a`` and ``u_N = g_b`` (`set_boundary_values!`), and
-- sets the corresponding entries of residuals to zero (`set_boundary_zero!`).
+- sets the boundary entries of every residual and of every product with the matrix to
+  zero (`set_boundary_zero!`).
+
+Thus, every vector that is added to ``\boldsymbol{u}`` vanishes at the boundary nodes, and
+the boundary values only need to be set once.
 
 ## Poisson equation
 
@@ -157,17 +168,27 @@ nodes. Then ``w`` solves
 ```math
 A_{II} \boldsymbol{w}_I = \boldsymbol{b}_I - (A \boldsymbol{u}_{\partial})_I,
 ```
-where the index ``I`` denotes the interior nodes ``x_1, \dots, x_{N-1}``. The right-hand
-side is computed by `rhs!`, which returns ``\boldsymbol{b} - A \boldsymbol{u}`` at the
-interior nodes and zero at the boundary nodes. ``A_{II}`` is
-symmetric positive definite, so the system is solved with the conjugate gradient method.
+where the index ``I`` denotes the interior nodes ``x_1, \dots, x_{N-1}``. The term
+``-A \boldsymbol{u}_{\partial}`` moves the known boundary values to the right-hand side,
+e.g., ``g_a / \Delta x`` in the equation of ``x_1``. ``A_{II}`` is symmetric positive
+definite, so the system is solved with the conjugate gradient method.
+
+The steps of `solve_poisson` are:
+1. `set_boundary_values!` sets ``\boldsymbol{u} = \boldsymbol{u}_{\partial}``.
+2. `rhs!` computes ``\boldsymbol{b} - A \boldsymbol{u}_{\partial}`` at the interior nodes
+   and zero at the boundary nodes: `calc_source_term!`, `calc_stiffness_term!` with the
+   coefficient ``-1``, `direct_stiffness_summation!`, and `set_boundary_zero!`.
+3. `conjugate_gradient!` computes ``\boldsymbol{w}``. It calls `apply_stiffness!` for the
+   products ``A_{II} \boldsymbol{p}`` and `inner_product` for the inner products.
+4. ``\boldsymbol{u} \leftarrow \boldsymbol{u}_{\partial} + \boldsymbol{w}``.
 
 ### Conjugate gradient method
 
 **Why.** The conjugate gradient (CG) method never reads an entry of ``A``: it only needs
-the product ``A \boldsymbol{p}`` with a vector ``\boldsymbol{p}``. This product is
-computed element by element (`calc_stiffness_term!`, then
-`direct_stiffness_summation!`), so ``A`` is never assembled or stored. The memory is a
+the product ``A_{II} \boldsymbol{p}`` with a vector ``\boldsymbol{p}``. This product is
+computed by `apply_stiffness!` element by element (`calc_stiffness_term!`, then
+`direct_stiffness_summation!`, then `set_boundary_zero!` to remove the boundary rows),
+so ``A`` is never assembled or stored. The memory is a
 few vectors, and the same code works for any element type and dimension. A direct
 solver, e.g., Gaussian elimination, needs the assembled matrix instead.
 

@@ -1,7 +1,6 @@
 # SimpleFiniteElement.jl
 
-A small finite element code in Julia for the course "Numerical Methods for Partial
-Differential Equations". It solves the Poisson equation in 1D with linear Lagrange
+A small finite element code in Julia. It solves the Poisson equation in 1D with linear Lagrange
 elements and applies all operators element by element.
 
 ## Getting started

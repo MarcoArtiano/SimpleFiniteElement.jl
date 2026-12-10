@@ -36,48 +36,48 @@ a(u, v) := \int_\Omega \nabla u \cdot \nabla v \,\mathrm{d}x\,\mathrm{d}y
 
 ## Bilinear basis functions
 
-The basis functions are products of the 1D hat functions,
+On an element with the local nodes ``x_1, x_2`` in ``x`` and ``y_1, y_2`` in ``y``,
+the solution is
 ```math
-\psi_{ij}(x, y) = \psi_i(x) \, \psi_j(y),
+u(x, y) = \sum_{i=1}^{2} \sum_{j=1}^{2} u_{ij} \, \psi_i(x) \, \psi_j(y),
 ```
-so that ``\psi_{ij}(x_k, y_l) = \delta_{ik} \delta_{jl}``. On the reference element
-``\hat{\Omega} = [0, 1]^2``, the local basis functions are
-``\hat\psi_i(\xi) \hat\psi_j(\eta)`` with the 1D functions
-``\hat\psi_1 = 1 - \xi`` and ``\hat\psi_2 = \xi``. Thus, the 2D code uses the same
+where ``\psi_1, \psi_2`` are the 1D hat functions of the element. Since
+``\psi_i(x_k) \, \psi_j(y_l) = \delta_{ik} \delta_{jl}``, the coefficient ``u_{ij}`` is
+the value of ``u`` at the node ``(x_i, y_j)``. On the reference element
+``\hat{\Omega} = [0, 1]^2``, the 1D functions are ``\hat\psi_1(\xi) = 1 - \xi`` and
+``\hat\psi_2(\xi) = \xi``. Thus, the 2D code uses the same
 `LagrangeBasis(polydeg = 1)` as in 1D.
 
-## Element matrices as tensor products
+## Element matrices
 
-Since ``\nabla \psi_{kl} \cdot \nabla \psi_{ij} = \psi_k' \psi_i' \, \psi_l \psi_j +
-\psi_k \psi_i \, \psi_l' \psi_j'``, every integral over an element splits into a product
-of 1D integrals in ``x`` and in ``y``. With the 1D reference matrices ``\hat{M}`` and
-``\hat{K}``, the element matrices are
+With the test function ``v(x, y) = \psi_i(x) \, \psi_j(y)``, every integral over an
+element splits into 1D integrals in ``x`` and in ``y``:
+```math
+\int_{\Omega_e} \nabla u \cdot \nabla v \,\mathrm{d}x\,\mathrm{d}y
+= \sum_{k, l} u_{kl} \Bigl(
+\int \psi_k' \psi_i' \,\mathrm{d}x \int \psi_l \psi_j \,\mathrm{d}y
++ \int \psi_k \psi_i \,\mathrm{d}x \int \psi_l' \psi_j' \,\mathrm{d}y \Bigr).
+```
+The 1D integrals are ``\int \psi_k \psi_i \,\mathrm{d}x = \Delta x \, \hat{M}_{ik}`` and
+``\int \psi_k' \psi_i' \,\mathrm{d}x = \hat{K}_{ik} / \Delta x``, and the same in ``y``
+with ``\Delta y``. Hence, the element matrices act on the nodal values as
 ```math
 \boxed{
-K^{(e)} = \frac{\Delta y}{\Delta x} \, \hat{K} \otimes \hat{M}
-+ \frac{\Delta x}{\Delta y} \, \hat{M} \otimes \hat{K},
-\qquad
-M^{(e)} = \Delta x \, \Delta y \, \hat{M} \otimes \hat{M},
+\begin{aligned}
+\bigl( K^{(e)} \boldsymbol{u} \bigr)_{ij}
+&= \sum_{k, l} \Bigl( \frac{\Delta y}{\Delta x} \, \hat{K}_{ik} \, \hat{M}_{jl}
++ \frac{\Delta x}{\Delta y} \, \hat{M}_{ik} \, \hat{K}_{jl} \Bigr) u_{kl}, \\
+\bigl( M^{(e)} \boldsymbol{u} \bigr)_{ij}
+&= \Delta x \, \Delta y \sum_{k, l} \hat{M}_{ik} \, \hat{M}_{jl} \, u_{kl}.
+\end{aligned}
 }
 ```
-where ``A \otimes B`` applies ``A`` along ``x`` and ``B`` along ``y``:
-```math
-\bigl( (A \otimes B) \, \boldsymbol{u} \bigr)_{ij}
-= \sum_{k, l} A_{ik} \, B_{jl} \, u_{kl}.
-```
-For example, the first term of ``K^{(e)}`` is
-``\int \partial_x \psi_{kl} \, \partial_x \psi_{ij} = \bigl(\frac{1}{\Delta x}
-\hat{K}_{ik}\bigr) \bigl(\Delta y \, \hat{M}_{jl}\bigr)``.
+Every term has the form ``\sum_{k, l} A_{ik} \, B_{jl} \, u_{kl}`` with a 1D matrix
+``A`` along ``x`` and a 1D matrix ``B`` along ``y``.
 
 In the code, `calc_stiffness_term!` and `calc_mass_term!` call
 `calc_tensor_product_term!` with these 1D matrices, and `calc_source_term!` applies
 ``M^{(e)}`` to the nodal values of ``f``. No 2D matrix is stored.
-
-!!! note "Sum factorization"
-    The sum over ``k`` and ``l`` costs ``(p+1)^4`` operations per element for
-    polynomials of degree ``p``. Applying ``A`` along ``x`` first and then ``B`` along
-    ``y`` costs ``2 (p+1)^3`` operations instead. For ``p = 1``, the difference is
-    negligible, so the code uses the direct sum.
 
 ## Storage element by element and summation
 

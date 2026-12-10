@@ -15,8 +15,8 @@ elements. No global matrix is assembled.
 
 - [The finite element method in 1D](@ref): weak form, hat functions, element matrices,
   and how the code computes everything element by element.
-- [The finite element method in 2D](@ref): bilinear elements, element matrices as
-  tensor products, and the summation at edges and vertices.
+- [The finite element method in 2D](@ref): bilinear elements, element matrices from
+  the 1D ones, and the summation at edges and vertices.
 - [Reference](@ref): docstrings of all functions and types.
 
 ## Quick start

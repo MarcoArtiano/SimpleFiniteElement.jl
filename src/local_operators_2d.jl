@@ -1,13 +1,13 @@
-# The element matrices of the Q1 elements are tensor products of the 1D reference
-# matrices: `(A ⊗ B) u` applies `A` along x (index `i`) and `B` along y (index `j`).
+# Every term of the Q1 element matrices has the form `Σₖₗ A[i, k] * B[j, l] * u[k, l]`,
+# with a 1D reference matrix `A` along x (index `i`) and `B` along y (index `j`).
 
 """
     calc_stiffness_term!(du, u, factor, mesh::CartesianMesh2D, basis)
 
 Add `factor * K⁽ᵉ⁾ * u⁽ᵉ⁾`, i.e., `factor * ∫ ∇u ⋅ ∇v dx dy`, to `du⁽ᵉ⁾` for every
 element `e`, where the element stiffness matrix is
-`K⁽ᵉ⁾ = (dy / dx) * K̂ ⊗ M̂ + (dx / dy) * M̂ ⊗ K̂` with `K̂ = stiffness_matrix` and
-`M̂ = mass_matrix`.
+`(K⁽ᵉ⁾ u)ᵢⱼ = Σₖₗ ((dy / dx) * K̂ᵢₖ * M̂ⱼₗ + (dx / dy) * M̂ᵢₖ * K̂ⱼₗ) * uₖₗ` with
+`K̂ = stiffness_matrix` and `M̂ = mass_matrix`.
 """
 function calc_stiffness_term!(du, u, factor, mesh::CartesianMesh2D, basis)
     (; dx, dy) = mesh
@@ -23,7 +23,8 @@ end
     calc_mass_term!(du, u, factor, mesh::CartesianMesh2D, basis)
 
 Add `factor * M⁽ᵉ⁾ * u⁽ᵉ⁾`, i.e., `factor * ∫ u v dx dy`, to `du⁽ᵉ⁾` for every element
-`e`, where the element mass matrix is `M⁽ᵉ⁾ = dx * dy * mass_matrix ⊗ mass_matrix`.
+`e`, where the element mass matrix is `(M⁽ᵉ⁾ u)ᵢⱼ = dx * dy * Σₖₗ M̂ᵢₖ * M̂ⱼₗ * uₖₗ` with
+`M̂ = mass_matrix`.
 """
 function calc_mass_term!(du, u, factor, mesh::CartesianMesh2D, basis)
     (; dx, dy) = mesh
@@ -56,7 +57,8 @@ function calc_source_term!(du, source_terms, mesh::CartesianMesh2D, basis)
     return nothing
 end
 
-# Add `factor * (matrix_x ⊗ matrix_y) * u⁽ᵉ⁾` to `du⁽ᵉ⁾` for every element `e`
+# Add `factor * Σₖₗ matrix_x[i, k] * matrix_y[j, l] * u[k, l, e]` to `du[i, j, e]` for
+# every element `e`
 function calc_tensor_product_term!(du, u, matrix_x, matrix_y, factor,
                                    mesh::CartesianMesh2D, basis)
     for element in eachelement(mesh)

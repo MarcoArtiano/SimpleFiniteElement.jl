@@ -1,6 +1,12 @@
 # Nodal values are stored element by element: `u[i, element]` is the value at the local
 # node `i` of the element. A node shared by two elements has one copy in each of them.
 
+function allocate_nodal_values(mesh::CartesianMesh1D, basis)
+    return FixedSizeArrayDims{eltype(mesh.coordinates)}(undef,
+                                                       (Val(nnodes(basis)),
+                                                        nelements(mesh)))
+end
+
 """
     node_coordinates(mesh, basis)
 
@@ -8,8 +14,7 @@ The coordinates `x[i, element]` of the local node `i` of every element.
 """
 function node_coordinates(mesh::CartesianMesh1D, basis)
     (; coordinates, dx) = mesh
-    x = FixedSizeArrayDims{eltype(coordinates)}(undef,
-                                                (Val(nnodes(basis)), nelements(mesh)))
+    x = allocate_nodal_values(mesh, basis)
     for element in eachelement(mesh), i in eachnode(basis)
         x[i, element] = coordinates[element] + dx * basis.nodes[i]
     end

@@ -33,8 +33,9 @@ Add the source term `M⁽ᵉ⁾ * f⁽ᵉ⁾`, i.e., `∫ f v dx`, to `du⁽ᵉ�
 where `f⁽ᵉ⁾` are the values of `source_terms(x)` at the nodes of the element.
 """
 function calc_source_term!(du, source_terms, mesh::CartesianMesh1D, basis)
+    @boundscheck check_nodal_values(du, mesh, nnodes(basis))
     (; coordinates, dx) = mesh
-    for element in eachelement(mesh), j in eachnode(basis)
+    @inbounds for element in eachelement(mesh), j in eachnode(basis)
         f_j = source_terms(coordinates[element] + dx * basis.nodes[j])
         for i in eachnode(basis)
             du[i, element] += dx * basis.mass_matrix[i, j] * f_j
@@ -44,7 +45,11 @@ function calc_source_term!(du, source_terms, mesh::CartesianMesh1D, basis)
 end
 
 function calc_element_term!(du, u, local_matrix, factor, mesh::CartesianMesh1D, basis)
-    for element in eachelement(mesh), j in eachnode(basis)
+    @boundscheck begin
+        check_nodal_values(du, mesh, nnodes(basis))
+        check_nodal_values(u, mesh, nnodes(basis))
+    end
+    @inbounds for element in eachelement(mesh), j in eachnode(basis)
         u_j = u[j, element]
         for i in eachnode(basis)
             du[i, element] += factor * local_matrix[i, j] * u_j

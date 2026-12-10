@@ -51,7 +51,9 @@ the value of ``u`` at the node ``(x_i, y_j)``. On the reference element
 With `LagrangeBasis(polydeg = 2)`, the same code gives biquadratic (Q2) elements with
 ``3 \times 3`` nodes: the sums run from ``1`` to ``3``, and ``\psi_1, \psi_2, \psi_3``
 are the quadratic functions of [Quadratic elements](@ref). The node at the center of
-an element belongs to that element only.
+an element belongs to that element only. In the same way,
+`LagrangeBasis(polydeg = 3)` gives bicubic (Q3) elements with ``4 \times 4`` nodes and
+the functions of [Cubic elements](@ref).
 
 ## Element matrices
 

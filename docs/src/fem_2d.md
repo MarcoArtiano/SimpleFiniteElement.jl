@@ -48,6 +48,11 @@ the value of ``u`` at the node ``(x_i, y_j)``. On the reference element
 ``\hat\psi_2(\xi) = \xi``. Thus, the 2D code uses the same
 `LagrangeBasis(polydeg = 1)` as in 1D.
 
+With `LagrangeBasis(polydeg = 2)`, the same code gives biquadratic (Q2) elements with
+``3 \times 3`` nodes: the sums run from ``1`` to ``3``, and ``\psi_1, \psi_2, \psi_3``
+are the quadratic functions of [Quadratic elements](@ref). The node at the center of
+an element belongs to that element only.
+
 ## Element matrices
 
 With the test function ``v(x, y) = \psi_i(x) \, \psi_j(y)``, every integral over an

@@ -1,8 +1,8 @@
 # SimpleFiniteElement.jl
 
 SimpleFiniteElement.jl is a small finite element code for teaching. It solves the
-Poisson equation in 1D with linear elements and in 2D with bilinear elements on
-Cartesian meshes, and it is organized in the same way as
+Poisson equation in 1D with linear or quadratic elements and in 2D with bilinear or
+biquadratic elements on Cartesian meshes, and it is organized in the same way as
 research codes such as [Trixi.jl](https://github.com/trixi-framework/Trixi.jl):
 a mesh, a basis on the reference element, and operators applied on each element.
 

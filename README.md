@@ -2,8 +2,8 @@
 
 [![Docs-dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://marcoartiano.github.io/SimpleFiniteElement.jl/dev)
 
-A small finite element code in Julia. It solves the Poisson equation in 1D with linear Lagrange
-elements and applies all operators element by element.
+A small finite element code in Julia. It solves the Poisson equation in 1D and 2D with linear,
+quadratic, and cubic Lagrange elements and applies all operators element by element.
 
 ## Getting started
 

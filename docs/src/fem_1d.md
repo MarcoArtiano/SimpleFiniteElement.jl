@@ -144,6 +144,59 @@ matrix applied to the nodal values of ``f``, computed element by element with
     GPU blocks, or MPI processes. All coupling between elements is in
     `direct_stiffness_summation!`.
 
+## Quadratic elements
+
+With `LagrangeBasis(polydeg = 2)`, every element has a third node at its midpoint, and
+``u_h`` is a quadratic polynomial on each element. On the reference element, the nodes
+are ``0``, ``1/2``, and ``1`` and the nodal basis is
+```math
+\hat\psi_1(\xi) = (1 - \xi)(1 - 2\xi), \qquad
+\hat\psi_2(\xi) = 4 \xi (1 - \xi), \qquad
+\hat\psi_3(\xi) = \xi (2\xi - 1).
+```
+With the same definitions as above, the reference matrices are
+```math
+\hat{M} = \frac{1}{30} \begin{bmatrix} 4 & 2 & -1 \\ 2 & 16 & 2 \\ -1 & 2 & 4 \end{bmatrix},
+\qquad
+\hat{K} = \frac{1}{3} \begin{bmatrix} 7 & -8 & 1 \\ -8 & 16 & -8 \\ 1 & -8 & 7 \end{bmatrix},
+```
+and the element matrices are again ``M^{(e)} = \Delta x \, \hat{M}`` and
+``K^{(e)} = \frac{1}{\Delta x} \hat{K}``. The load vector uses the piecewise quadratic
+interpolant of ``f``.
+
+The rest of the code is the same as for linear elements. The midpoint belongs to one
+element only, so it has a single copy, and `direct_stiffness_summation!`,
+`inner_product`, and the boundary conditions only use the first and the last node of
+each element.
+
+## Cubic elements
+
+With `LagrangeBasis(polydeg = 3)`, every element has two interior nodes, and ``u_h`` is a
+cubic polynomial on each element. On the reference element, the nodes are ``0``,
+``1/3``, ``2/3``, and ``1`` and the nodal basis is
+```math
+\begin{aligned}
+\hat\psi_1(\xi) &= \tfrac{1}{2} (1 - \xi)(1 - 3\xi)(2 - 3\xi), &
+\hat\psi_2(\xi) &= \tfrac{9}{2} \xi (1 - \xi)(2 - 3\xi), \\
+\hat\psi_3(\xi) &= \tfrac{9}{2} \xi (1 - \xi)(3\xi - 1), &
+\hat\psi_4(\xi) &= \tfrac{1}{2} \xi (3\xi - 1)(3\xi - 2),
+\end{aligned}
+```
+with the reference matrices
+```math
+\hat{M} = \frac{1}{1680} \begin{bmatrix}
+  128 & 99 & -36 & 19 \\ 99 & 648 & -81 & -36 \\
+  -36 & -81 & 648 & 99 \\ 19 & -36 & 99 & 128
+\end{bmatrix},
+\qquad
+\hat{K} = \frac{1}{40} \begin{bmatrix}
+  148 & -189 & 54 & -13 \\ -189 & 432 & -297 & 54 \\
+  54 & -297 & 432 & -189 \\ -13 & 54 & -189 & 148
+\end{bmatrix}.
+```
+As for quadratic elements, the interior nodes have a single copy, and the rest of the
+code is unchanged.
+
 ## Boundary conditions
 
 The boundary conditions are always given for both ends, as

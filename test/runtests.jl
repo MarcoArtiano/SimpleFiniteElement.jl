@@ -16,8 +16,22 @@ eoc(errors) = log2.(errors[1:(end - 1)] ./ errors[2:end])
         basis = LagrangeBasis(polydeg = 1)
         @test basis.mass_matrix ≈ [2 1; 1 2] ./ 6
         @test basis.stiffness_matrix ≈ [1 -1; -1 1]
-        @test_throws ArgumentError LagrangeBasis(polydeg = 2)
+        @test_throws ArgumentError LagrangeBasis(polydeg = 4)
         @test LagrangeBasis(polydeg = 1, nodes = EquidistantNodes()).nodes == [0, 1]
+
+        basis = LagrangeBasis(polydeg = 2)
+        @test basis.nodes == [0, 0.5, 1]
+        @test basis.mass_matrix ≈ [4 2 -1; 2 16 2; -1 2 4] ./ 30
+        @test basis.stiffness_matrix ≈ [7 -8 1; -8 16 -8; 1 -8 7] ./ 3
+        # ∫₀¹ 1 dξ = 1, and ∫₀¹ ξ' ψᵢ' dξ = ψᵢ(1) - ψᵢ(0)
+        @test sum(basis.mass_matrix) ≈ 1
+        @test basis.stiffness_matrix * basis.nodes ≈ [-1, 0, 1]
+
+        basis = LagrangeBasis(polydeg = 3)
+        @test basis.nodes ≈ [0, 1 / 3, 2 / 3, 1]
+        # ∫₀¹ ψᵢ dξ are the weights of Simpson's 3/8 rule
+        @test vec(sum(basis.mass_matrix, dims = 2)) ≈ [1, 3, 3, 1] ./ 8
+        @test basis.stiffness_matrix * basis.nodes ≈ [-1, 0, 0, 1]
     end
 
     @testset "Arrays of the wrong size are rejected" begin
@@ -62,6 +76,34 @@ eoc(errors) = log2.(errors[1:(end - 1)] ./ errors[2:end])
             return maximum(abs, u .- solution_exact.(node_coordinates(mesh, basis)))
         end
         @test all(>(1.9), eoc(collect(errors)))
+    end
+
+    @testset "Poisson: convergence in space with polydeg = 2" begin
+        solution_exact(x) = sinpi(x) + x
+        source_terms(x) = pi^2 * sinpi(x)
+        errors = map((4, 8, 16, 32)) do n_elements
+            mesh = CartesianMesh1D(0.0, 1.0; n_elements)
+            basis = LagrangeBasis(polydeg = 2)
+            u = solve_poisson(mesh, basis; source_terms,
+                              boundary_conditions = (x_neg = Dirichlet(solution_exact),
+                                                     x_pos = Dirichlet(solution_exact)))
+            return maximum(abs, u .- solution_exact.(node_coordinates(mesh, basis)))
+        end
+        @test all(>(3.5), eoc(collect(errors)))
+    end
+
+    @testset "Poisson: convergence in space with polydeg = 3" begin
+        solution_exact(x) = sinpi(x) + x
+        source_terms(x) = pi^2 * sinpi(x)
+        errors = map((2, 4, 8, 16)) do n_elements
+            mesh = CartesianMesh1D(0.0, 1.0; n_elements)
+            basis = LagrangeBasis(polydeg = 3)
+            u = solve_poisson(mesh, basis; source_terms,
+                              boundary_conditions = (x_neg = Dirichlet(solution_exact),
+                                                     x_pos = Dirichlet(solution_exact)))
+            return maximum(abs, u .- solution_exact.(node_coordinates(mesh, basis)))
+        end
+        @test all(>(3.5), eoc(collect(errors)))
     end
 
     @testset "Poisson: the solution is continuous" begin
@@ -137,6 +179,24 @@ eoc(errors) = log2.(errors[1:(end - 1)] ./ errors[2:end])
             return maximum(abs, u .- solution_exact.(x, y))
         end
         @test all(>(1.9), eoc(collect(errors)))
+
+        errors = map((4, 8, 16)) do n
+            mesh = CartesianMesh2D((0.0, 0.0), (1.0, 1.0); n_elements = (n, n))
+            basis = LagrangeBasis(polydeg = 2)
+            u = solve_poisson(mesh, basis; source_terms, boundary_conditions)
+            x, y = node_coordinates(mesh, basis)
+            return maximum(abs, u .- solution_exact.(x, y))
+        end
+        @test all(>(3.5), eoc(collect(errors)))
+
+        errors = map((2, 4, 8)) do n
+            mesh = CartesianMesh2D((0.0, 0.0), (1.0, 1.0); n_elements = (n, n))
+            basis = LagrangeBasis(polydeg = 3)
+            u = solve_poisson(mesh, basis; source_terms, boundary_conditions)
+            x, y = node_coordinates(mesh, basis)
+            return maximum(abs, u .- solution_exact.(x, y))
+        end
+        @test all(>(3.5), eoc(collect(errors)))
     end
 
     @testset "Poisson 2D: the solution is continuous" begin

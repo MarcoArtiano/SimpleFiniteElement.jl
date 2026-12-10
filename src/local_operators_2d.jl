@@ -41,9 +41,10 @@ Add the source term `M⁽ᵉ⁾ * f⁽ᵉ⁾`, i.e., `∫ f v dx dy`, to `du⁽�
 `e`, where `f⁽ᵉ⁾` are the values of `source_terms(x, y)` at the nodes of the element.
 """
 function calc_source_term!(du, source_terms, mesh::CartesianMesh2D, basis)
+    @boundscheck check_nodal_values(du, mesh, nnodes(basis))
     (; coordinates_x, coordinates_y, dx, dy) = mesh
     (; mass_matrix, nodes) = basis
-    for ey in 1:nelements_y(mesh), ex in 1:nelements_x(mesh)
+    @inbounds for ey in 1:nelements_y(mesh), ex in 1:nelements_x(mesh)
         element = element_index(ex, ey, mesh)
         for l in eachnode(basis), k in eachnode(basis)
             f_kl = source_terms(coordinates_x[ex] + dx * nodes[k],
@@ -61,7 +62,11 @@ end
 # every element `e`
 function calc_tensor_product_term!(du, u, matrix_x, matrix_y, factor,
                                    mesh::CartesianMesh2D, basis)
-    for element in eachelement(mesh)
+    @boundscheck begin
+        check_nodal_values(du, mesh, nnodes(basis))
+        check_nodal_values(u, mesh, nnodes(basis))
+    end
+    @inbounds for element in eachelement(mesh)
         for l in eachnode(basis), k in eachnode(basis)
             u_kl = u[k, l, element]
             for j in eachnode(basis), i in eachnode(basis)

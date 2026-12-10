@@ -20,6 +20,20 @@ eoc(errors) = log2.(errors[1:(end - 1)] ./ errors[2:end])
         @test LagrangeBasis(polydeg = 1, nodes = EquidistantNodes()).nodes == [0, 1]
     end
 
+    @testset "Arrays of the wrong size are rejected" begin
+        (; calc_stiffness_term!, direct_stiffness_summation!) = SimpleFiniteElement
+        (; inner_product) = SimpleFiniteElement
+        mesh = CartesianMesh1D(0.0, 1.0; n_elements = 4)
+        basis = LagrangeBasis(polydeg = 1)
+        @test_throws DimensionMismatch direct_stiffness_summation!(zeros(2, 3), mesh)
+        @test_throws DimensionMismatch calc_stiffness_term!(zeros(2, 4), zeros(3, 4), 1,
+                                                            mesh, basis)
+        mesh = CartesianMesh2D((0.0, 0.0), (1.0, 1.0); n_elements = (2, 2))
+        @test_throws DimensionMismatch inner_product(zeros(2, 2, 4), zeros(2, 2, 3), mesh)
+        @test_throws DimensionMismatch calc_stiffness_term!(zeros(2, 2, 4), zeros(2, 3, 4),
+                                                            1, mesh, basis)
+    end
+
     @testset "Element layout" begin
         mesh = CartesianMesh1D(0.0, 1.0; n_elements = 4)
         basis = LagrangeBasis(polydeg = 1)

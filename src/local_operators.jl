@@ -49,17 +49,12 @@ function calc_element_term!(du, u, local_matrix, factor, mesh::CartesianMesh1D, 
         check_nodal_values(du, mesh, nnodes(basis))
         check_nodal_values(u, mesh, nnodes(basis))
     end
-    calc_element_term!(du, u, local_matrix, factor, mesh, Val(nnodes(basis)))
-    return nothing
-end
-
-function calc_element_term!(du, u, local_matrix, factor, mesh::CartesianMesh1D,
-                            ::Val{N}) where {N}
-    matrix = matrix_tuple(local_matrix, Val(N))
-    @inbounds for element in eachelement(mesh), j in 1:N
+    n_nodes = nnodes(basis)
+    matrix = matrix_tuple(local_matrix, Val(n_nodes))
+    @inbounds for element in eachelement(mesh), j in eachnode(basis)
         u_j = u[j, element]
-        for i in 1:N
-            du[i, element] += factor * matrix[i + (j - 1) * N] * u_j
+        for i in eachnode(basis)
+            du[i, element] += factor * matrix[i + (j - 1) * n_nodes] * u_j
         end
     end
     return nothing

@@ -66,11 +66,15 @@ function calc_tensor_product_term!(du, u, matrix_x, matrix_y, factor,
         check_nodal_values(du, mesh, nnodes(basis))
         check_nodal_values(u, mesh, nnodes(basis))
     end
+    n_nodes = nnodes(basis)
+    tuple_x = matrix_tuple(matrix_x, Val(n_nodes))
+    tuple_y = matrix_tuple(matrix_y, Val(n_nodes))
     @inbounds for element in eachelement(mesh)
         for l in eachnode(basis), k in eachnode(basis)
             u_kl = u[k, l, element]
             for j in eachnode(basis), i in eachnode(basis)
-                du[i, j, element] += factor * matrix_x[i, k] * matrix_y[j, l] * u_kl
+                du[i, j, element] += factor * tuple_x[i + (k - 1) * n_nodes] *
+                                     tuple_y[j + (l - 1) * n_nodes] * u_kl
             end
         end
     end

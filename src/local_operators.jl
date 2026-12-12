@@ -49,11 +49,20 @@ function calc_element_term!(du, u, local_matrix, factor, mesh::CartesianMesh1D, 
         check_nodal_values(du, mesh, nnodes(basis))
         check_nodal_values(u, mesh, nnodes(basis))
     end
+    n_nodes = nnodes(basis)
+    matrix = matrix_tuple(local_matrix, Val(n_nodes))
     @inbounds for element in eachelement(mesh), j in eachnode(basis)
         u_j = u[j, element]
         for i in eachnode(basis)
-            du[i, element] += factor * local_matrix[i, j] * u_j
+            du[i, element] += factor * matrix[i + (j - 1) * n_nodes] * u_j
         end
     end
     return nothing
+end
+
+# The entries of the `N × N` matrix `local_matrix`, column by column. Unlike the
+# matrix, the tuple cannot change when the element loops write to `du`, so its entries
+# are read only once.
+@inline function matrix_tuple(local_matrix, ::Val{N}) where {N}
+    return ntuple(k -> @inbounds(local_matrix[k]), Val(N * N))
 end

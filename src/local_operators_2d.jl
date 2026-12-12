@@ -66,11 +66,21 @@ function calc_tensor_product_term!(du, u, matrix_x, matrix_y, factor,
         check_nodal_values(du, mesh, nnodes(basis))
         check_nodal_values(u, mesh, nnodes(basis))
     end
+    calc_tensor_product_term!(du, u, matrix_x, matrix_y, factor, mesh,
+                              Val(nnodes(basis)))
+    return nothing
+end
+
+function calc_tensor_product_term!(du, u, matrix_x, matrix_y, factor,
+                                   mesh::CartesianMesh2D, ::Val{N}) where {N}
+    tuple_x = matrix_tuple(matrix_x, Val(N))
+    tuple_y = matrix_tuple(matrix_y, Val(N))
     @inbounds for element in eachelement(mesh)
-        for l in eachnode(basis), k in eachnode(basis)
+        for l in 1:N, k in 1:N
             u_kl = u[k, l, element]
-            for j in eachnode(basis), i in eachnode(basis)
-                du[i, j, element] += factor * matrix_x[i, k] * matrix_y[j, l] * u_kl
+            for j in 1:N, i in 1:N
+                du[i, j, element] += factor * tuple_x[i + (k - 1) * N] *
+                                     tuple_y[j + (l - 1) * N] * u_kl
             end
         end
     end
